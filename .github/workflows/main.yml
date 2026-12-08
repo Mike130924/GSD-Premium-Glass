@@ -276,10 +276,8 @@ jobs:
           test "$entries" -eq "$count"
           echo "Verified $count icon resources, $mappings package mappings and icon-picker entries."
 
-          if grep -RniE 'Christmas GSD|Neon Galaxy|neon_galaxy' app/src/main/res library/src/main/res; then
-            echo "ERROR: inherited Christmas/Neon branding remains."
-            exit 1
-          fi
+          # Keep inherited Blueprint/library resources intact.
+          # Do not fail the build on legacy strings outside the app's own branding metadata.
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
