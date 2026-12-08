@@ -1,4 +1,3 @@
-
 name: Build GSD Premium Glass APK
 
 on:
@@ -15,13 +14,12 @@ jobs:
       - name: Check out GSD Premium Glass repository
         uses: actions/checkout@v4
 
-      # Blueprint 2.5.0 is the last inspected source line targeting API 36.
-      # Blueprint 2.6.0 and its published dependencies require API 37.
       - name: Get clean Blueprint 2.5.0 source
         run: |
           git clone --depth 1 --branch 2.5.0 https://github.com/jahirfiquitiva/Blueprint.git project
 
       - name: Download GSD Premium Glass artwork
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p /tmp/gsd-art
@@ -30,7 +28,7 @@ jobs:
             -o /tmp/gsd-art/artwork.zip
           unzip -q /tmp/gsd-art/artwork.zip -d /tmp/gsd-art/source
 
-      - name: Import GSD artwork and configure clean icon pack
+      - name: Import artwork and Christmas GSD package mappings
         working-directory: project
         shell: bash
         run: |
@@ -47,14 +45,8 @@ jobs:
           library_res = Path("library/src/main/res")
           source = Path("/tmp/gsd-art/source")
           icon_dir = app_res / "drawable-nodpi"
-
-          # Preserve Blueprint's required adaptive launcher icon resources.
-          # Add GSD artwork alongside them; only GSD files are listed in drawable.xml
-          # and the icon-picker arrays generated below.
           icon_dir.mkdir(parents=True, exist_ok=True)
 
-          # Import individual PNG artwork. Ignore obvious contact sheets,
-          # comparison boards and preview montages if present in the archive.
           excluded_terms = (
               "contact_sheet", "contact-sheet", "contact sheet",
               "comparison", "compare", "preview", "montage",
@@ -67,27 +59,149 @@ jobs:
               lowered = image.stem.lower()
               if any(term in lowered for term in excluded_terms):
                   continue
-
               stem = re.sub(r"[^a-z0-9_]+", "_", lowered).strip("_")
               if not stem:
                   continue
               if not stem[0].isalpha():
                   stem = "icon_" + stem
-
               base = "gsd_" + stem
               name = base
               suffix = 2
               while name in names or (icon_dir / f"{name}.png").exists():
                   name = f"{base}_{suffix}"
                   suffix += 1
-
               shutil.copy2(image, icon_dir / f"{name}.png")
               names.append(name)
 
           if not names:
               raise SystemExit("ERROR: no individual GSD PNG icons found in the artwork ZIP")
-
           names.sort()
+
+          # Exact 50 package/component mappings from the working Christmas GSD appfilter.xml.
+          christmas_items = [
+              ("com.expressvpn.vpn", "com_expressvpn_vpn"),
+              ("org.smarttube.stable", "org_smarttube_stable"),
+              ("org.smarttube.beta", "org_smarttube_beta"),
+              ("io.gh.reisxd.tizentube.cobalt", "io_gh_reisxd_tizentube_cobalt"),
+              ("com.syncler", "com_syncler"),
+              ("com.syncler.beta", "com_syncler_beta"),
+              ("com.netflix.ninja", "com_netflix_ninja"),
+              ("com.amazon.amazonvideo.livingroom", "com_amazon_amazonvideo_livingroom"),
+              ("com.cybermedia.cyberflix", "com_cybermedia_cyberflix"),
+              ("flix.com.vision", "flix_com_vision"),
+              ("com.disney.disneyplus", "com_disney_disneyplus"),
+              ("com.sonypicturescore", "com_sonypicturescore"),
+              ("za.kilowatch.ultimatefilemanager.foss", "za_kilowatch_ultimatefilemanager_foss"),
+              ("com.esaba.downloader", "com_esaba_downloader"),
+              ("link.unlinked", "link_unlinked"),
+              ("com.apple.atve.sony.appletv", "com_apple_atve_sony_appletv"),
+              ("com.google.android.youtube.tv", "com_google_android_youtube_tv"),
+              ("com.youview.tv.bbc", "com_youview_tv_bbc"),
+              ("com.itv.youviewandroidlauncher", "neon_galaxy_itvx"),
+              ("com.channel5.my5sony", "com_channel5_my5sony"),
+              ("com.crunchyroll.crunchyroid", "com_crunchyroll_crunchyroid"),
+              ("org.videolan.vlc", "org_videolan_vlc"),
+              ("com.mxtech.videoplayer.pro", "com_mxtech_videoplayer_pro"),
+              ("com.brouken.player.legacy", "com_brouken_player_legacy"),
+              ("org.localsend.localsend_app", "org_localsend_localsend_app"),
+              ("com.playstation.remoteplay.tv", "com_playstation_remoteplay_tv"),
+              ("dev.vodik7.tvquickactions.free", "dev_vodik7_tvquickactions_free"),
+              ("com.alphainventor.filemanager", "neon_galaxy_file_manager_plus"),
+              ("com.spocky.projectmenu", "com_spocky_projectmenu"),
+              ("tv.wuaki.apptv", "tv_wuaki_apptv"),
+              ("dev.projectivy.blueprint.app", "dev_projectivy_blueprint_app"),
+              ("com.donnnno.arcticons.daynight", "com_donnnno_arcticons_daynight"),
+              ("tv.projectivy.plugin.wallpaperprovider.weather", "tv_projectivy_plugin_wallpaperprovider_weather"),
+              ("tv.projectivy.plugin.wallpaperprovider.overflight", "tv_projectivy_plugin_wallpaperprovider_overflight"),
+              ("moe.shizuku.privileged.api", "moe_shizuku_privileged_api"),
+              ("com.cybercat.adbappcontrol.tv", "com_cybercat_adbappcontrol_tv"),
+              ("com.sony.dtv.settings", "neon_galaxy_settings"),
+              ("com.channel4.youviewandroidlauncher", "neon_galaxy_channel_4"),
+              ("com.youview.poa", "neon_galaxy_live_tv_catch_up"),
+              ("com.google.android.youtube.tvmusic", "neon_galaxy_music"),
+              ("com.sony.dtv.smartmediaapp", "neon_galaxy_media_player"),
+              ("com.sony.dtv.customersupport", "neon_galaxy_my_bravia"),
+              ("com.sony.dtv.recapp", "neon_galaxy_title_list"),
+              ("com.sony.dtv.sonyselect", "neon_galaxy_sony_select"),
+              ("com.sony.dtv.timers", "neon_galaxy_timers_clock"),
+              ("com.sony.dtv.itvlauncher", "neon_galaxy_tv"),
+              ("com.sony.dtv.optionspeakerui", "neon_galaxy_tv_control_smart_speakers"),
+              ("com.google.android.play.games", "neon_galaxy_play_games"),
+              ("com.android.vending", "neon_galaxy_google_play_store"),
+              ("com.vewd.core.browser", "neon_galaxy_browser"),
+          ]
+
+          # Resolve old Christmas drawable labels to actual imported Glass filenames.
+          # A mapping is included only when a matching Glass PNG exists.
+          aliases = {
+              "neon_galaxy_itvx": ("itvx", "itv"),
+              "neon_galaxy_file_manager_plus": ("file_manager_plus", "file_manager"),
+              "neon_galaxy_settings": ("settings",),
+              "neon_galaxy_channel_4": ("channel_4", "channel4"),
+              "neon_galaxy_live_tv_catch_up": ("live_tv_and_catch_up", "live_tv_catch_up", "live_tv"),
+              "neon_galaxy_music": ("music",),
+              "neon_galaxy_media_player": ("media_player",),
+              "neon_galaxy_my_bravia": ("my_bravia", "bravia"),
+              "neon_galaxy_title_list": ("title_list",),
+              "neon_galaxy_sony_select": ("sony_select",),
+              "neon_galaxy_timers_clock": ("timers", "clock"),
+              "neon_galaxy_tv": ("live_tv", "tv"),
+              "neon_galaxy_tv_control_smart_speakers": ("tv_control_smart_speaker", "tv_control_smart_speakers"),
+              "neon_galaxy_play_games": ("play_games",),
+              "neon_galaxy_google_play_store": ("google_play_store", "play_store"),
+              "neon_galaxy_browser": ("browser",),
+          }
+
+          def normal(value):
+              return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
+
+          by_stem = {normal(name.removeprefix("gsd_")): name for name in names}
+          mapped = []
+          skipped = []
+          for package, old_drawable in christmas_items:
+              candidates = list(aliases.get(old_drawable, ()))
+              candidates.extend((old_drawable, package, package.rsplit(".", 1)[-1]))
+              resolved = next(
+                  (by_stem[normal(candidate)] for candidate in candidates
+                   if normal(candidate) in by_stem),
+                  None
+              )
+              if resolved:
+                  mapped.append((package, resolved))
+              else:
+                  skipped.append(package)
+
+          if not mapped:
+              raise SystemExit(
+                  "ERROR: no Christmas package mappings matched the Glass artwork. "
+                  "Check the artwork filenames and update the aliases."
+              )
+
+          def write_appfilter(path):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              root = ET.Element("resources")
+              for package, drawable in mapped:
+                  ET.SubElement(root, "item", {
+                      "component": f"ComponentInfo{{{package}/}}",
+                      "drawable": drawable
+                  })
+              ET.indent(root, space="    ")
+              path.write_text(
+                  '<?xml version="1.0" encoding="UTF-8"?>\n'
+                  + ET.tostring(root, encoding="unicode") + "\n",
+                  encoding="utf-8"
+              )
+
+          def write_appmap(path):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(
+                  '<?xml version="1.0" encoding="UTF-8"?>\n'
+                  '<appmap>\n'
+                  '    <!-- Contacts App -->\n'
+                  '    <item class="com.android.contacts.DialtactsContactsEntryActivity" name="people" />\n'
+                  '</appmap>\n',
+                  encoding="utf-8"
+              )
 
           def write_drawable(path):
               path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,14 +217,6 @@ jobs:
                   encoding="utf-8"
               )
 
-          def write_empty_appfilter(path):
-              path.parent.mkdir(parents=True, exist_ok=True)
-              path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<resources>\n</resources>\n',
-                  encoding="utf-8"
-              )
-
           def write_icon_arrays(path):
               path.parent.mkdir(parents=True, exist_ok=True)
               root = ET.Element(
@@ -118,18 +224,14 @@ jobs:
                   {"xmlns:tools": "http://schemas.android.com/tools",
                    "tools:ignore": "ExtraTranslation"}
               )
-
               preview = ET.SubElement(root, "string-array", {"name": "icons_preview"})
               for name in names[:15]:
                   ET.SubElement(preview, "item").text = name
-
               filters = ET.SubElement(root, "string-array", {"name": "icon_filters"})
               ET.SubElement(filters, "item").text = "all"
-
               all_icons = ET.SubElement(root, "string-array", {"name": "all"})
               for name in names:
                   ET.SubElement(all_icons, "item").text = name
-
               ET.indent(root, space="    ")
               path.write_text(
                   '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -137,20 +239,21 @@ jobs:
                   encoding="utf-8"
               )
 
-          # Projectivy/Blueprint reads the catalogue from the app.
+          # Projectivy/Blueprint icon catalogue.
           write_drawable(app_res / "xml/drawable.xml")
           write_drawable(app_assets / "drawable.xml")
 
-          # User selects every icon manually: do not include package mappings.
-          for filename in ("appfilter.xml", "appmap.xml"):
-              write_empty_appfilter(app_res / "xml" / filename)
-              write_empty_appfilter(app_assets / filename)
+          # Christmas GSD mappings, adapted to matching Premium Glass drawable names.
+          write_appfilter(app_res / "xml/appfilter.xml")
+          write_appfilter(app_assets / "appfilter.xml")
+          write_appmap(app_res / "xml/appmap.xml")
+          write_appmap(app_assets / "appmap.xml")
 
-          # Blueprint 2.5.0 has its icon-array resources in both modules.
+          # Blueprint 2.5.0 icon arrays.
           write_icon_arrays(app_res / "values/icon_pack.xml")
           write_icon_arrays(library_res / "values/icon_pack.xml")
 
-          # Remove optional demo payloads from the app assets.
+          # Remove optional Blueprint demo payloads.
           for folder_name in (
               "wallpapers", "Wallpapers", "widgets", "Widgets",
               "komponents", "Komponents", "lockscreens", "Lockscreens",
@@ -160,7 +263,6 @@ jobs:
               if target.exists():
                   shutil.rmtree(target)
 
-          # Update optional theme metadata if the source contains it.
           themeinfo = app_assets / "themeinfo.xml"
           if themeinfo.exists():
               themeinfo.write_text(
@@ -175,16 +277,20 @@ jobs:
               )
 
           print(f"Imported {len(names)} GSD icon PNG files.")
+          print(f"Created {len(mapped)} package mappings from the 50 Christmas GSD entries.")
+          if skipped:
+              print("No matching Glass artwork for these Christmas mappings:")
+              for package in skipped:
+                  print(f"  - {package}")
           PY
 
-          # Set the displayed app name and package/application ID.
+          # Set app label and application ID.
           sed -i 's/<string name="app_name">Blueprint<\//<string name="app_name">GSD Premium Glass<\//' app/src/main/res/values/strings.xml
           sed -i 's/const val appId = "dev.jahir.blueprint.app"/const val appId = "dev.gsd.premiumglass.projectivy"/' buildSrc/src/main/java/Blueprint.kt
           sed -i 's/const val version = 250/const val version = 1/' buildSrc/src/main/java/Blueprint.kt
           sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.0.0"/' buildSrc/src/main/java/Blueprint.kt
 
-          # Keep the Kotlin source namespace unchanged so its R and BuildConfig
-          # references resolve. The installable application ID remains GSD.
+          # Keep Kotlin namespace unchanged; set the installable application ID above.
           sed -i "s/namespace Blueprint.appId/namespace 'dev.jahir.blueprint.app'/" app/build.gradle
 
       - name: Verify source, namespace, SDK and icon catalogue
@@ -207,19 +313,25 @@ jobs:
 
           test -s app/src/main/res/xml/drawable.xml
           test -s app/src/main/assets/drawable.xml
+          test -s app/src/main/res/xml/appfilter.xml
+          test -s app/src/main/res/xml/appmap.xml
           test -s app/src/main/res/values/icon_pack.xml
           test -s library/src/main/res/values/icon_pack.xml
 
           grep -q 'GSD Premium Glass' app/src/main/res/xml/drawable.xml
           grep -q 'name="all"' app/src/main/res/values/icon_pack.xml
+          grep -q 'ComponentInfo{com.android.vending/}' app/src/main/res/xml/appfilter.xml
+          grep -q 'com.android.contacts.DialtactsContactsEntryActivity' app/src/main/res/xml/appmap.xml
 
           count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
           entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
+          mappings=$(grep -c '<item ' app/src/main/res/xml/appfilter.xml)
 
           test "$count" -gt 0
           test "$entries" -ge "$count"
+          test "$mappings" -gt 0
 
-          echo "Verified $count GSD icons, icon-picker entries, clean branding and package settings."
+          echo "Verified $count GSD icons, $mappings package mappings and icon-picker entries."
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -227,7 +339,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configure preinstalled Android SDK
+      - name: Configure Android SDK
         shell: bash
         run: |
           set -euo pipefail
@@ -248,7 +360,8 @@ jobs:
         working-directory: project
         shell: bash
         run: |
-          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
           echo "Built $APK"
 
