@@ -270,10 +270,10 @@ jobs:
           grep -q 'com.android.contacts.DialtactsContactsEntryActivity' app/src/main/res/xml/appmap.xml
           count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
           mappings=$(grep -c '<item ' app/src/main/res/xml/appfilter.xml)
-          entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
+          entries=$(python3 -c "import xml.etree.ElementTree as ET; root=ET.parse('app/src/main/res/values/icon_pack.xml').getroot(); print(len(root.find(\\"string-array[@name='all']\\")))")
           test "$count" -eq 40
           test "$mappings" -eq 37
-          test "$entries" -eq "$count"
+          test "$entries" -eq 40
           echo "Verified $count icon resources, $mappings package mappings and icon-picker entries."
 
           # Keep inherited Blueprint/library resources intact.
