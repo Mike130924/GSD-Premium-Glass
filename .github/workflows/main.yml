@@ -250,7 +250,9 @@ jobs:
           sed -i 's/const val appId = "dev.jahir.blueprint.app"/const val appId = "dev.gsd.premiumglass.projectivy"/' buildSrc/src/main/java/Blueprint.kt
           sed -i 's/const val version = 250/const val version = 1/' buildSrc/src/main/java/Blueprint.kt
           sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.0.0"/' buildSrc/src/main/java/Blueprint.kt
-          sed -i "s/namespace Blueprint.appId/namespace 'dev.gsd.premiumglass.projectivy'/" app/build.gradle
+
+          # Keep Blueprint's original Kotlin, R and BuildConfig namespace.
+          sed -i "s/namespace Blueprint.appId/namespace 'dev.jahir.blueprint.app'/" app/build.gradle
 
       - name: Verify generated mappings and icon catalogue
         working-directory: project
