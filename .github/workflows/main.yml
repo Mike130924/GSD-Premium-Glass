@@ -1,3 +1,4 @@
+
 name: Build GSD Premium Glass APK
 
 on:
@@ -47,9 +48,9 @@ jobs:
           source = Path("/tmp/gsd-art/source")
           icon_dir = app_res / "drawable-nodpi"
 
-          # Remove all bundled sample image resources from the app.
-          if icon_dir.exists():
-              shutil.rmtree(icon_dir)
+          # Preserve Blueprint's required adaptive launcher icon resources.
+          # Add GSD artwork alongside them; only GSD files are listed in drawable.xml
+          # and the icon-picker arrays generated below.
           icon_dir.mkdir(parents=True, exist_ok=True)
 
           # Import individual PNG artwork. Ignore obvious contact sheets,
