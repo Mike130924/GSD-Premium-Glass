@@ -1,0 +1,219 @@
+name: Build GSD Premium Glass APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out GSD Premium Glass repository
+        uses: actions/checkout@v4
+
+      - name: Get a clean official Blueprint project
+        run: |
+          git clone --depth 1 --branch sample https://github.com/jahirfiquitiva/Blueprint.git project
+
+      - name: Download the GSD Premium Glass artwork release
+        run: |
+          mkdir -p /tmp/gsd-art
+          curl -fL \
+            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.0/GSD-Premium-Glass-Icon-Artwork.zip" \
+            -o /tmp/gsd-art/artwork.zip
+          unzip -q /tmp/gsd-art/artwork.zip -d /tmp/gsd-art/source
+
+      - name: Replace Blueprint sample content with GSD Premium Glass
+        working-directory: project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import re
+          import shutil
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          root = Path(".")
+          res = root / "app/src/main/res"
+          assets = root / "app/src/main/assets"
+          source = Path("/tmp/gsd-art/source")
+
+          # Remove the Blueprint sample icon images; keep dashboard UI resources.
+          for folder in (res / "drawable-nodpi",):
+              if folder.exists():
+                  for item in folder.iterdir():
+                      if item.is_file() and item.suffix.lower() in {".png", ".webp", ".jpg", ".jpeg"}:
+                          item.unlink()
+                      elif item.is_dir():
+                          shutil.rmtree(item)
+
+          icon_dir = res / "drawable-nodpi"
+          icon_dir.mkdir(parents=True, exist_ok=True)
+
+          names = []
+          for image in sorted(source.rglob("*.png")):
+              stem = re.sub(r"[^a-z0-9_]+", "_", image.stem.lower()).strip("_")
+              if not stem or not stem[0].isalpha():
+                  stem = "icon_" + stem
+              base = "gsd_" + stem
+              name, suffix = base, 2
+              while name in names or (icon_dir / f"{name}.png").exists():
+                  name, suffix = f"{base}_{suffix}", suffix + 1
+              shutil.copy2(image, icon_dir / f"{name}.png")
+              names.append(name)
+
+          if not names:
+              raise SystemExit("ERROR: no PNG artwork was found in the GSD release archive")
+          names.sort()
+
+          def write_drawable(path):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              doc = ET.Element("resources")
+              ET.SubElement(doc, "version").text = "1"
+              ET.SubElement(doc, "category", {"title": "GSD Premium Glass"})
+              for name in names:
+                  ET.SubElement(doc, "item", {"drawable": name})
+              ET.indent(doc, space="    ")
+              path.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n' +
+                  ET.tostring(doc, encoding="unicode") + "\n",
+                  encoding="utf-8"
+              )
+
+          def write_empty_resources(path):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n',
+                  encoding="utf-8"
+              )
+
+          # Projectivy/Blueprint reads its icon catalogue from res/xml.
+          write_drawable(res / "xml/drawable.xml")
+          write_drawable(assets / "drawable.xml")
+
+          # No package mappings: the user chooses each icon manually in Projectivy.
+          for filename in ("appfilter.xml", "appmap.xml"):
+              write_empty_resources(res / "xml" / filename)
+              write_empty_resources(assets / filename)
+
+          # The Blueprint icon picker uses these resource arrays.
+          values = ET.Element("resources", {
+              "xmlns:tools": "http://schemas.android.com/tools",
+              "tools:ignore": "ExtraTranslation"
+          })
+          preview = ET.SubElement(values, "string-array", {"name": "icons_preview"})
+          for name in names[:15]:
+              ET.SubElement(preview, "item").text = name
+
+          filters = ET.SubElement(values, "string-array", {"name": "icon_filters"})
+          ET.SubElement(filters, "item").text = "all"
+
+          all_icons = ET.SubElement(values, "string-array", {"name": "all"})
+          for name in names:
+              ET.SubElement(all_icons, "item").text = name
+
+          ET.indent(values, space="    ")
+          (res / "values/icon_pack.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n' +
+              ET.tostring(values, encoding="unicode") + "\n",
+              encoding="utf-8"
+          )
+
+          # Remove optional sample wallpaper/widget payloads, if present.
+          for folder_name in ("wallpapers", "Wallpapers", "widgets", "Widgets",
+                              "komponents", "Komponents", "lockscreens", "Lockscreens",
+                              "zooper", "Zooper"):
+              target = assets / folder_name
+              if target.exists():
+                  shutil.rmtree(target)
+
+          # Give the remaining theme metadata the correct identity.
+          themeinfo = assets / "themeinfo.xml"
+          if themeinfo.exists():
+              themeinfo.write_text(
+                  '<?xml version="1.0" encoding="UTF-8"?>\n'
+                  '<themeInfo>\n'
+                  '    <packageName>dev.gsd.premiumglass.projectivy</packageName>\n'
+                  '    <versionName>1.0.0</versionName>\n'
+                  '    <versionCode>1</versionCode>\n'
+                  '    <themeName>GSD Premium Glass</themeName>\n'
+                  '    <themePointColor>#B9E7FF</themePointColor>\n'
+                  '</themeInfo>\n',
+                  encoding="utf-8"
+              )
+
+          themecfg = assets / "themecfg.xml"
+          if themecfg.exists():
+              themecfg.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<theme>\n'
+                  '    <version>1.0</version>\n'
+                  '    <themeName>GSD Premium Glass</themeName>\n'
+                  '    <themeInfo>GSD Premium Glass icon pack for Projectivy Launcher</themeInfo>\n'
+                  '</theme>\n',
+                  encoding="utf-8"
+              )
+
+          print(f"Imported and registered {len(names)} GSD icons.")
+          PY
+
+          sed -i 's/<string name="app_name">Blueprint<\//<string name="app_name">GSD Premium Glass<\//' app/src/main/res/values/strings.xml
+          sed -i 's/dev.jahir.blueprint.app/dev.gsd.premiumglass.projectivy/' buildSrc/src/main/java/MyApp.kt
+          sed -i 's/const val version = 260/const val version = 1/' buildSrc/src/main/java/MyApp.kt
+          sed -i 's/const val versionName = "2.6.0"/const val versionName = "1.0.0"/' buildSrc/src/main/java/MyApp.kt
+
+      - name: Verify no Christmas or Neon Galaxy branding remains
+        working-directory: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RniE 'Christmas GSD|Neon Galaxy|neon_galaxy' app/src/main buildSrc/src/main; then
+            echo "ERROR: inherited Christmas/Neon branding remains."
+            exit 1
+          fi
+          test -s app/src/main/res/xml/drawable.xml
+          test -s app/src/main/assets/drawable.xml
+          test -s app/src/main/res/values/icon_pack.xml
+          grep -q 'GSD Premium Glass' app/src/main/res/xml/drawable.xml
+          grep -q 'name="all"' app/src/main/res/values/icon_pack.xml
+          count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
+          entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
+          test "$count" -gt 0
+          test "$entries" -ge "$count"
+          echo "Verified $count GSD icons and matching icon-picker entries."
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform 37
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-37"
+
+      - name: Build debug APK
+        working-directory: project
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Verify APK was built
+        working-directory: project
+        run: |
+          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          echo "Built $APK"
+
+      - name: Upload GSD Premium Glass APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GSD-Premium-Glass-Projectivy-APK
+          path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
