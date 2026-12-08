@@ -1,3 +1,4 @@
+
 name: Build GSD Premium Glass APK
 
 on:
@@ -30,25 +31,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           DEST="app/src/main/res/drawable-nodpi"
-          mkdir -p "$DEST"
+          ASSETS="app/src/main/assets"
+
+          mkdir -p "$DEST" "$ASSETS"
+
           python3 - <<'PY'
-          import re, shutil, xml.etree.ElementTree as ET
+          import re
+          import shutil
+          import xml.etree.ElementTree as ET
           from pathlib import Path
 
           source = Path("/tmp/gsd-art/source")
           dest = Path("app/src/main/res/drawable-nodpi")
+          assets = Path("app/src/main/assets")
+
           names = []
+
           for image in sorted(source.rglob("*.png")):
-              stem = re.sub(r"[^a-z0-9_]+", "_", image.stem.lower()).strip("_")
+              stem = re.sub(
+                  r"[^a-z0-9_]+",
+                  "_",
+                  image.stem.lower()
+              ).strip("_")
+
               if not stem or not stem[0].isalpha():
                   stem = "icon_" + stem
+
               base = "gsd_" + stem
               name = base
               suffix = 2
+
               while name in names or (dest / (name + ".png")).exists():
                   name = f"{base}_{suffix}"
                   suffix += 1
+
               shutil.copy2(image, dest / (name + ".png"))
               names.append(name)
 
@@ -57,24 +75,54 @@ jobs:
 
           resources = ET.Element("resources")
           ET.SubElement(resources, "version").text = "1"
-          ET.SubElement(resources, "category", {"title": "GSD Premium Glass"})
-          for name in sorted(names):
-              ET.SubElement(resources, "item", {"drawable": name})
-          ET.indent(resources, space="    ")
-          Path("app/src/main/res/xml/drawable.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              + ET.tostring(resources, encoding="unicode")
-              + "\n",
-              encoding="utf-8",
+          ET.SubElement(
+              resources,
+              "category",
+              {"title": "GSD Premium Glass"}
           )
 
-          # Intentionally no package mappings: Mike will assign icons manually in Projectivy.
-          Path("app/src/main/res/xml/appfilter.xml").write_text(
-              '<?xml version="1.0" encoding="UTF-8"?>\n<resources>\n</resources>\n',
-              encoding="utf-8",
+          for name in sorted(names):
+              ET.SubElement(
+                  resources,
+                  "item",
+                  {"drawable": name}
+              )
+
+          ET.indent(resources, space="    ")
+
+          drawable_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              + ET.tostring(resources, encoding="unicode")
+              + "\n"
           )
-          print(f"Imported {len(names)} PNG files as selectable icons.")
+
+          (assets / "drawable.xml").write_text(
+              drawable_xml,
+              encoding="utf-8"
+          )
+
+          # No automatic app mappings.
+          # Icons will be selected manually in Projectivy.
+          (assets / "appfilter.xml").write_text(
+              '<?xml version="1.0" encoding="UTF-8"?>\n'
+              '<resources>\n'
+              '</resources>\n',
+              encoding="utf-8"
+          )
+
+          print(f"Imported {len(names)} PNG files.")
+          print("Created Projectivy catalogues in app/src/main/assets/")
           PY
+
+      - name: Verify Projectivy icon catalogues
+        working-directory: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/src/main/assets/drawable.xml
+          test -s app/src/main/assets/appfilter.xml
+          grep -q 'GSD Premium Glass' app/src/main/assets/drawable.xml
+          echo "Projectivy icon catalogues verified."
 
       - name: Set GSD Premium Glass app name and application ID
         working-directory: project
