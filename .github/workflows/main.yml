@@ -1,3 +1,4 @@
+
 name: Build GSD Premium Glass APK
 
 on:
@@ -9,6 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out GSD Premium Glass repository
         uses: actions/checkout@v4
@@ -42,7 +44,7 @@ jobs:
           assets = root / "app/src/main/assets"
           source = Path("/tmp/gsd-art/source")
 
-          # Remove the Blueprint sample icon images; keep dashboard UI resources.
+          # Remove Blueprint sample icon images.
           for folder in (res / "drawable-nodpi",):
               if folder.exists():
                   for item in folder.iterdir():
@@ -68,6 +70,7 @@ jobs:
 
           if not names:
               raise SystemExit("ERROR: no PNG artwork was found in the GSD release archive")
+
           names.sort()
 
           def write_drawable(path):
@@ -91,20 +94,21 @@ jobs:
                   encoding="utf-8"
               )
 
-          # Projectivy/Blueprint reads its icon catalogue from res/xml.
+          # Generate the GSD icon catalogue.
           write_drawable(res / "xml/drawable.xml")
           write_drawable(assets / "drawable.xml")
 
-          # No package mappings: the user chooses each icon manually in Projectivy.
+          # No automatic package mappings: icons are selected manually.
           for filename in ("appfilter.xml", "appmap.xml"):
               write_empty_resources(res / "xml" / filename)
               write_empty_resources(assets / filename)
 
-          # The Blueprint icon picker uses these resource arrays.
+          # Register icons in the Blueprint icon picker.
           values = ET.Element("resources", {
               "xmlns:tools": "http://schemas.android.com/tools",
               "tools:ignore": "ExtraTranslation"
           })
+
           preview = ET.SubElement(values, "string-array", {"name": "icons_preview"})
           for name in names[:15]:
               ET.SubElement(preview, "item").text = name
@@ -123,15 +127,17 @@ jobs:
               encoding="utf-8"
           )
 
-          # Remove optional sample wallpaper/widget payloads, if present.
-          for folder_name in ("wallpapers", "Wallpapers", "widgets", "Widgets",
-                              "komponents", "Komponents", "lockscreens", "Lockscreens",
-                              "zooper", "Zooper"):
+          # Remove optional sample wallpaper and widget payloads.
+          for folder_name in (
+              "wallpapers", "Wallpapers", "widgets", "Widgets",
+              "komponents", "Komponents", "lockscreens", "Lockscreens",
+              "zooper", "Zooper"
+          ):
               target = assets / folder_name
               if target.exists():
                   shutil.rmtree(target)
 
-          # Give the remaining theme metadata the correct identity.
+          # Set GSD theme metadata.
           themeinfo = assets / "themeinfo.xml"
           if themeinfo.exists():
               themeinfo.write_text(
@@ -171,19 +177,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           if grep -RniE 'Christmas GSD|Neon Galaxy|neon_galaxy' app/src/main buildSrc/src/main; then
             echo "ERROR: inherited Christmas/Neon branding remains."
             exit 1
           fi
+
           test -s app/src/main/res/xml/drawable.xml
           test -s app/src/main/assets/drawable.xml
           test -s app/src/main/res/values/icon_pack.xml
+
           grep -q 'GSD Premium Glass' app/src/main/res/xml/drawable.xml
           grep -q 'name="all"' app/src/main/res/values/icon_pack.xml
+
           count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
           entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
+
           test "$count" -gt 0
           test "$entries" -ge "$count"
+
           echo "Verified $count GSD icons and matching icon-picker entries."
 
       - name: Set up Java 17
@@ -192,13 +204,30 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK platform 37
+      # FIX: Use the runner's preinstalled Android SDK.
+      # Avoid android-actions/setup-android@v3, which failed trying
+      # to install the obsolete SDK tools package.
+      - name: Configure preinstalled Android SDK
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-37"
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+
+          test -x "$SDKMANAGER"
+
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-37" \
+            "build-tools;37.0.0"
 
       - name: Build debug APK
         working-directory: project
