@@ -1,4 +1,3 @@
-
 name: Build GSD Premium Glass APK
 
 on:
@@ -10,21 +9,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Check out GSD Premium Glass repository
         uses: actions/checkout@v4
 
       - name: Get a clean official Blueprint project
-        run: |
-          git clone --depth 1 --branch sample https://github.com/jahirfiquitiva/Blueprint.git project
+        run: git clone --depth 1 --branch sample https://github.com/jahirfiquitiva/Blueprint.git project
 
       - name: Download the GSD Premium Glass artwork release
         run: |
           mkdir -p /tmp/gsd-art
-          curl -fL \
-            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.0/GSD-Premium-Glass-Icon-Artwork.zip" \
-            -o /tmp/gsd-art/artwork.zip
+          curl -fL "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.0/GSD-Premium-Glass-Icon-Artwork.zip" -o /tmp/gsd-art/artwork.zip
           unzip -q /tmp/gsd-art/artwork.zip -d /tmp/gsd-art/source
 
       - name: Replace Blueprint sample content with GSD Premium Glass
@@ -32,27 +27,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           python3 - <<'PY'
           import re
           import shutil
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          root = Path(".")
-          res = root / "app/src/main/res"
-          assets = root / "app/src/main/assets"
+          res = Path("app/src/main/res")
+          assets = Path("app/src/main/assets")
           source = Path("/tmp/gsd-art/source")
 
-          # Remove Blueprint sample icon images.
-          for folder in (res / "drawable-nodpi",):
-              if folder.exists():
-                  for item in folder.iterdir():
-                      if item.is_file() and item.suffix.lower() in {".png", ".webp", ".jpg", ".jpeg"}:
-                          item.unlink()
-                      elif item.is_dir():
-                          shutil.rmtree(item)
-
+          folder = res / "drawable-nodpi"
+          if folder.exists():
+              for item in folder.iterdir():
+                  if item.is_file() and item.suffix.lower() in {".png", ".webp", ".jpg", ".jpeg"}:
+                      item.unlink()
+                  elif item.is_dir():
+                      shutil.rmtree(item)
           icon_dir = res / "drawable-nodpi"
           icon_dir.mkdir(parents=True, exist_ok=True)
 
@@ -67,10 +58,8 @@ jobs:
                   name, suffix = f"{base}_{suffix}", suffix + 1
               shutil.copy2(image, icon_dir / f"{name}.png")
               names.append(name)
-
           if not names:
               raise SystemExit("ERROR: no PNG artwork was found in the GSD release archive")
-
           names.sort()
 
           def write_drawable(path):
@@ -81,121 +70,71 @@ jobs:
               for name in names:
                   ET.SubElement(doc, "item", {"drawable": name})
               ET.indent(doc, space="    ")
-              path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n' +
-                  ET.tostring(doc, encoding="unicode") + "\n",
-                  encoding="utf-8"
-              )
+              path.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(doc, encoding="unicode") + "\n", encoding="utf-8")
 
-          def write_empty_resources(path):
+          def write_empty(path):
               path.parent.mkdir(parents=True, exist_ok=True)
-              path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n',
-                  encoding="utf-8"
-              )
+              path.write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n', encoding="utf-8")
 
-          # Generate the GSD icon catalogue.
           write_drawable(res / "xml/drawable.xml")
           write_drawable(assets / "drawable.xml")
-
-          # No automatic package mappings: icons are selected manually.
           for filename in ("appfilter.xml", "appmap.xml"):
-              write_empty_resources(res / "xml" / filename)
-              write_empty_resources(assets / filename)
+              write_empty(res / "xml" / filename)
+              write_empty(assets / filename)
 
-          # Register icons in the Blueprint icon picker.
-          values = ET.Element("resources", {
-              "xmlns:tools": "http://schemas.android.com/tools",
-              "tools:ignore": "ExtraTranslation"
-          })
-
+          values = ET.Element("resources", {"xmlns:tools": "http://schemas.android.com/tools", "tools:ignore": "ExtraTranslation"})
           preview = ET.SubElement(values, "string-array", {"name": "icons_preview"})
           for name in names[:15]:
               ET.SubElement(preview, "item").text = name
-
           filters = ET.SubElement(values, "string-array", {"name": "icon_filters"})
           ET.SubElement(filters, "item").text = "all"
-
           all_icons = ET.SubElement(values, "string-array", {"name": "all"})
           for name in names:
               ET.SubElement(all_icons, "item").text = name
-
           ET.indent(values, space="    ")
-          (res / "values/icon_pack.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n' +
-              ET.tostring(values, encoding="unicode") + "\n",
-              encoding="utf-8"
-          )
+          (res / "values/icon_pack.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(values, encoding="unicode") + "\n", encoding="utf-8")
 
-          # Remove optional sample wallpaper and widget payloads.
-          for folder_name in (
-              "wallpapers", "Wallpapers", "widgets", "Widgets",
-              "komponents", "Komponents", "lockscreens", "Lockscreens",
-              "zooper", "Zooper"
-          ):
+          for folder_name in ("wallpapers", "Wallpapers", "widgets", "Widgets", "komponents", "Komponents", "lockscreens", "Lockscreens", "zooper", "Zooper"):
               target = assets / folder_name
               if target.exists():
                   shutil.rmtree(target)
 
-          # Set GSD theme metadata.
           themeinfo = assets / "themeinfo.xml"
           if themeinfo.exists():
-              themeinfo.write_text(
-                  '<?xml version="1.0" encoding="UTF-8"?>\n'
-                  '<themeInfo>\n'
-                  '    <packageName>dev.gsd.premiumglass.projectivy</packageName>\n'
-                  '    <versionName>1.0.0</versionName>\n'
-                  '    <versionCode>1</versionCode>\n'
-                  '    <themeName>GSD Premium Glass</themeName>\n'
-                  '    <themePointColor>#B9E7FF</themePointColor>\n'
-                  '</themeInfo>\n',
-                  encoding="utf-8"
-              )
-
+              themeinfo.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<themeInfo>\n    <packageName>dev.gsd.premiumglass.projectivy</packageName>\n    <versionName>1.0.0</versionName>\n    <versionCode>1</versionCode>\n    <themeName>GSD Premium Glass</themeName>\n    <themePointColor>#B9E7FF</themePointColor>\n</themeInfo>\n', encoding="utf-8")
           themecfg = assets / "themecfg.xml"
           if themecfg.exists():
-              themecfg.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<theme>\n'
-                  '    <version>1.0</version>\n'
-                  '    <themeName>GSD Premium Glass</themeName>\n'
-                  '    <themeInfo>GSD Premium Glass icon pack for Projectivy Launcher</themeInfo>\n'
-                  '</theme>\n',
-                  encoding="utf-8"
-              )
-
+              themecfg.write_text('<?xml version="1.0" encoding="utf-8"?>\n<theme>\n    <version>1.0</version>\n    <themeName>GSD Premium Glass</themeName>\n    <themeInfo>GSD Premium Glass icon pack for Projectivy Launcher</themeInfo>\n</theme>\n', encoding="utf-8")
           print(f"Imported and registered {len(names)} GSD icons.")
           PY
-
           sed -i 's/<string name="app_name">Blueprint<\//<string name="app_name">GSD Premium Glass<\//' app/src/main/res/values/strings.xml
           sed -i 's/dev.jahir.blueprint.app/dev.gsd.premiumglass.projectivy/' buildSrc/src/main/java/MyApp.kt
           sed -i 's/const val version = 260/const val version = 1/' buildSrc/src/main/java/MyApp.kt
           sed -i 's/const val versionName = "2.6.0"/const val versionName = "1.0.0"/' buildSrc/src/main/java/MyApp.kt
+          # Match Blueprint compile/target SDK and build tools to API 36.
+          sed -i 's/const val targetSdk = 37/const val targetSdk = 36/' buildSrc/src/main/java/Versions.kt
+          sed -i 's/const val buildTools = "37.0.0"/const val buildTools = "36.0.0"/' buildSrc/src/main/java/Versions.kt
 
-      - name: Verify no Christmas or Neon Galaxy branding remains
+      - name: Verify clean GSD icon catalogue and SDK configuration
         working-directory: project
         shell: bash
         run: |
           set -euo pipefail
-
           if grep -RniE 'Christmas GSD|Neon Galaxy|neon_galaxy' app/src/main buildSrc/src/main; then
             echo "ERROR: inherited Christmas/Neon branding remains."
             exit 1
           fi
-
+          grep -q 'const val targetSdk = 36' buildSrc/src/main/java/Versions.kt
+          grep -q 'const val buildTools = "36.0.0"' buildSrc/src/main/java/Versions.kt
           test -s app/src/main/res/xml/drawable.xml
           test -s app/src/main/assets/drawable.xml
           test -s app/src/main/res/values/icon_pack.xml
-
           grep -q 'GSD Premium Glass' app/src/main/res/xml/drawable.xml
           grep -q 'name="all"' app/src/main/res/values/icon_pack.xml
-
           count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
           entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
-
           test "$count" -gt 0
           test "$entries" -ge "$count"
-
           echo "Verified $count GSD icons and matching icon-picker entries."
 
       - name: Set up Java 17
@@ -204,30 +143,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # FIX: Use the runner's preinstalled Android SDK.
-      # Avoid android-actions/setup-android@v3, which failed trying
-      # to install the obsolete SDK tools package.
       - name: Configure preinstalled Android SDK
         shell: bash
         run: |
           set -euo pipefail
-
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-
           test -x "$SDKMANAGER"
-
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-
-          "$SDKMANAGER" \
-            "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;37.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build debug APK
         working-directory: project
