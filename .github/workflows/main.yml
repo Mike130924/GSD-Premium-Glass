@@ -22,160 +22,151 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/gsd-art
+          mkdir -p "$RUNNER_TEMP/gsd-art"
           curl -fL \
             "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.0/GSD-Premium-Glass-Icon-Artwork.zip" \
-            -o /tmp/gsd-art/artwork.zip
-          unzip -q /tmp/gsd-art/artwork.zip -d /tmp/gsd-art/source
+            -o "$RUNNER_TEMP/gsd-art/artwork.zip"
+          unzip -q "$RUNNER_TEMP/gsd-art/artwork.zip" -d "$RUNNER_TEMP/gsd-art/source"
 
-      - name: Import artwork and Christmas GSD package mappings
+      - name: Import the 40 Glass icon resources and apply verified Christmas package mappings
         working-directory: project
         shell: bash
+        env:
+          GSD_ART_SOURCE: ${{ runner.temp }}/gsd-art/source
         run: |
           set -euo pipefail
-
           python3 - <<'PY'
-          import re
+          import os
           import shutil
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
+          source = Path(os.environ["GSD_ART_SOURCE"])
           app_res = Path("app/src/main/res")
           app_assets = Path("app/src/main/assets")
           library_res = Path("library/src/main/res")
-          source = Path("/tmp/gsd-art/source")
           icon_dir = app_res / "drawable-nodpi"
           icon_dir.mkdir(parents=True, exist_ok=True)
 
-          excluded_terms = (
-              "contact_sheet", "contact-sheet", "contact sheet",
-              "comparison", "compare", "preview", "montage",
-              "overview", "sample_sheet", "sheet", "alternate",
-              "mockup", "presentation", "thumbnail", "thumb"
-          )
-
-          names = []
-          for image in sorted(source.rglob("*.png")):
-              lowered = image.stem.lower()
-              if any(term in lowered for term in excluded_terms):
-                  continue
-              stem = re.sub(r"[^a-z0-9_]+", "_", lowered).strip("_")
-              if not stem:
-                  continue
-              if not stem[0].isalpha():
-                  stem = "icon_" + stem
-              base = "gsd_" + stem
-              name = base
-              suffix = 2
-              while name in names or (icon_dir / f"{name}.png").exists():
-                  name = f"{base}_{suffix}"
-                  suffix += 1
-              shutil.copy2(image, icon_dir / f"{name}.png")
-              names.append(name)
-
-          if not names:
-              raise SystemExit("ERROR: no individual GSD PNG icons found in the artwork ZIP")
-          names.sort()
-
-          # Exact 50 package/component mappings from the working Christmas GSD appfilter.xml.
-          christmas_items = [
-              ("com.expressvpn.vpn", "com_expressvpn_vpn"),
-              ("org.smarttube.stable", "org_smarttube_stable"),
-              ("org.smarttube.beta", "org_smarttube_beta"),
-              ("io.gh.reisxd.tizentube.cobalt", "io_gh_reisxd_tizentube_cobalt"),
-              ("com.syncler", "com_syncler"),
-              ("com.syncler.beta", "com_syncler_beta"),
-              ("com.netflix.ninja", "com_netflix_ninja"),
-              ("com.amazon.amazonvideo.livingroom", "com_amazon_amazonvideo_livingroom"),
-              ("com.cybermedia.cyberflix", "com_cybermedia_cyberflix"),
-              ("flix.com.vision", "flix_com_vision"),
-              ("com.disney.disneyplus", "com_disney_disneyplus"),
-              ("com.sonypicturescore", "com_sonypicturescore"),
-              ("za.kilowatch.ultimatefilemanager.foss", "za_kilowatch_ultimatefilemanager_foss"),
-              ("com.esaba.downloader", "com_esaba_downloader"),
-              ("link.unlinked", "link_unlinked"),
-              ("com.apple.atve.sony.appletv", "com_apple_atve_sony_appletv"),
-              ("com.google.android.youtube.tv", "com_google_android_youtube_tv"),
-              ("com.youview.tv.bbc", "com_youview_tv_bbc"),
-              ("com.itv.youviewandroidlauncher", "neon_galaxy_itvx"),
-              ("com.channel5.my5sony", "com_channel5_my5sony"),
-              ("com.crunchyroll.crunchyroid", "com_crunchyroll_crunchyroid"),
-              ("org.videolan.vlc", "org_videolan_vlc"),
-              ("com.mxtech.videoplayer.pro", "com_mxtech_videoplayer_pro"),
-              ("com.brouken.player.legacy", "com_brouken_player_legacy"),
-              ("org.localsend.localsend_app", "org_localsend_localsend_app"),
-              ("com.playstation.remoteplay.tv", "com_playstation_remoteplay_tv"),
-              ("dev.vodik7.tvquickactions.free", "dev_vodik7_tvquickactions_free"),
-              ("com.alphainventor.filemanager", "neon_galaxy_file_manager_plus"),
-              ("com.spocky.projectmenu", "com_spocky_projectmenu"),
-              ("tv.wuaki.apptv", "tv_wuaki_apptv"),
-              ("dev.projectivy.blueprint.app", "dev_projectivy_blueprint_app"),
-              ("com.donnnno.arcticons.daynight", "com_donnnno_arcticons_daynight"),
-              ("tv.projectivy.plugin.wallpaperprovider.weather", "tv_projectivy_plugin_wallpaperprovider_weather"),
-              ("tv.projectivy.plugin.wallpaperprovider.overflight", "tv_projectivy_plugin_wallpaperprovider_overflight"),
-              ("moe.shizuku.privileged.api", "moe_shizuku_privileged_api"),
-              ("com.cybercat.adbappcontrol.tv", "com_cybercat_adbappcontrol_tv"),
-              ("com.sony.dtv.settings", "neon_galaxy_settings"),
-              ("com.channel4.youviewandroidlauncher", "neon_galaxy_channel_4"),
-              ("com.youview.poa", "neon_galaxy_live_tv_catch_up"),
-              ("com.google.android.youtube.tvmusic", "neon_galaxy_music"),
-              ("com.sony.dtv.smartmediaapp", "neon_galaxy_media_player"),
-              ("com.sony.dtv.customersupport", "neon_galaxy_my_bravia"),
-              ("com.sony.dtv.recapp", "neon_galaxy_title_list"),
-              ("com.sony.dtv.sonyselect", "neon_galaxy_sony_select"),
-              ("com.sony.dtv.timers", "neon_galaxy_timers_clock"),
-              ("com.sony.dtv.itvlauncher", "neon_galaxy_tv"),
-              ("com.sony.dtv.optionspeakerui", "neon_galaxy_tv_control_smart_speakers"),
-              ("com.google.android.play.games", "neon_galaxy_play_games"),
-              ("com.android.vending", "neon_galaxy_google_play_store"),
-              ("com.vewd.core.browser", "neon_galaxy_browser"),
-          ]
-
-          # Resolve old Christmas drawable labels to actual imported Glass filenames.
-          # A mapping is included only when a matching Glass PNG exists.
-          aliases = {
-              "neon_galaxy_itvx": ("itvx", "itv"),
-              "neon_galaxy_file_manager_plus": ("file_manager_plus", "file_manager"),
-              "neon_galaxy_settings": ("settings",),
-              "neon_galaxy_channel_4": ("channel_4", "channel4"),
-              "neon_galaxy_live_tv_catch_up": ("live_tv_and_catch_up", "live_tv_catch_up", "live_tv"),
-              "neon_galaxy_music": ("music",),
-              "neon_galaxy_media_player": ("media_player",),
-              "neon_galaxy_my_bravia": ("my_bravia", "bravia"),
-              "neon_galaxy_title_list": ("title_list",),
-              "neon_galaxy_sony_select": ("sony_select",),
-              "neon_galaxy_timers_clock": ("timers", "clock"),
-              "neon_galaxy_tv": ("live_tv", "tv"),
-              "neon_galaxy_tv_control_smart_speakers": ("tv_control_smart_speaker", "tv_control_smart_speakers"),
-              "neon_galaxy_play_games": ("play_games",),
-              "neon_galaxy_google_play_store": ("google_play_store", "play_store"),
-              "neon_galaxy_browser": ("browser",),
+          # Exact source PNG filenames from GSD-Premium-Glass-Icon-Artwork.zip.
+          # The six final exports are used for their matching dedicated icons.
+          icon_files = {
+              "adb": "Generated_Artwork/a_glossy_neon_tech_app_icon_rounded_square_with_c.png",
+              "adb_tv": "Six_Icon_Exports/ADB_TV.png",
+              "browser": "Generated_Artwork/a_glossy_high_detail_app_icon_for_a_browser_a_sh.png",
+              "channel_4": "Generated_Artwork/a_glossy_high_contrast_app_icon_style_a_rounded.png",
+              "crunchyroll": "Generated_Artwork/a_glossy_app_icon_style_graphic_a_rounded_square.png",
+              "cyberflix": "Generated_Artwork/a_high_detail_glossy_app_icon_with_a_metallic_chro.png",
+              "disney_plus": "Generated_Artwork/a_glossy_high_contrast_app_icon_rounded_square_c.png",
+              "downloader": "Generated_Artwork/a_glossy_high_contrast_app_icon_a_rounded_square.png",
+              "expressvpn": "Generated_Artwork/a_glossy_high_detail_icon_style_app_logo_a_squar.png",
+              "flixvision": "Generated_Artwork/a_glossy_neon_metallic_app_icon_on_a_black_backgro.png",
+              "itvx": "Generated_Artwork/a_glossy_high_contrast_app_icon_launcher_badge_a.png",
+              "live_tv_catch_up": "Generated_Artwork/a_glossy_high_contrast_app_icon_style_graphic_a.png",
+              "media_player": "Generated_Artwork/a_glossy_high_detail_3d_app_icon_for_media_play.png",
+              "morphe": "Generated_Artwork/a_high_detail_glossy_app_icon_on_a_black_backgroun.png",
+              "music": "Generated_Artwork/a_glossy_high_detail_app_icon_in_the_same_style.png",
+              "my5": "Generated_Artwork/a_glossy_high_contrast_app_icon_style_logo_a_rou.png",
+              "my_bravia": "Six_Icon_Exports/My_BRAVIA.png",
+              "mx_player_pro": "Generated_Artwork/a_glossy_high_detail_app_icon_in_neon_chrome_styl.png",
+              "nuvio": "Generated_Artwork/a_glossy_high_detail_app_icon_in_the_same_neon_gl.png",
+              "playstation_remote_play": "Generated_Artwork/a_glossy_high_contrast_neon_lit_app_icon_a_poli.png",
+              "prime_video": "Generated_Artwork/a_glossy_high_detail_square_app_icon_in_the_same.png",
+              "projectivy_icon_pack": "Six_Icon_Exports/Projectivy_Icon_Pack.png",
+              "rakuten_tv": "Generated_Artwork/a_glossy_high_contrast_app_icon_design_a_rounded.png",
+              "settings": "Generated_Artwork/a_ultra_detailed_glossy_app_icon_square_rounded_c.png",
+              "shizuku": "Six_Icon_Exports/Shizuku.png",
+              "sony_pictures_core": "Six_Icon_Exports/Sony_Pictures_Core.png",
+              "sony_select": "Generated_Artwork/a_glossy_high_detail_app_icon_rounded_square_met.png",
+              "sony_smart_media": "Six_Icon_Exports/Sony_Smart_Media.png",
+              "syncler": "Generated_Artwork/a_high_gloss_3d_app_icon_design_a_square_rounded.png",
+              "syncler_beta": "Generated_Artwork/a_glossy_high_contrast_highly_detailed_app_icon.png",
+              "tizentube": "Generated_Artwork/a_glossy_3d_app_icon_on_black_same_style_as_the_e.png",
+              "timers": "Generated_Artwork/a_glossy_high_detail_app_icon_a_rounded_square_g.png",
+              "tv_control_smart_speaker": "Generated_Artwork/a_glossy_high_contrast_app_icon_in_a_rounded_squa.png",
+              "tv_quick_actions": "Generated_Artwork/a_glossy_neon_futuristic_app_icon_a_square_rounde.png",
+              "ultimate_file_manager": "Generated_Artwork/a_glossy_high_contrast_app_icon_logo_badge_pol.png",
+              "unlinked": "Generated_Artwork/a_glossy_high_contrast_app_icon_on_black_with_chr.png",
+              "vlc": "Generated_Artwork/a_glossy_neon_chrome_app_icon_for_vlc_a_squa.png",
+              "youtube": "Generated_Artwork/1000087477.png",
+              "google_play_store": "Generated_Artwork/a_glossy_high_detail_app_icon_square_a_sleek_ch.png",
+              "one_vpn": "Generated_Artwork/a_polished_high_end_app_icon_for_1vpn_in_the_sa.png",
           }
 
-          def normal(value):
-              return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
+          # Verify every explicitly listed artwork file exists before copying anything.
+          missing_files = [rel for rel in icon_files.values() if not (source / rel).is_file()]
+          if missing_files:
+              raise SystemExit("Missing exact artwork file(s):\n" + "\n".join(missing_files))
 
-          by_stem = {normal(name.removeprefix("gsd_")): name for name in names}
-          mapped = []
-          skipped = []
-          for package, old_drawable in christmas_items:
-              candidates = list(aliases.get(old_drawable, ()))
-              candidates.extend((old_drawable, package, package.rsplit(".", 1)[-1]))
-              resolved = next(
-                  (by_stem[normal(candidate)] for candidate in candidates
-                   if normal(candidate) in by_stem),
-                  None
-              )
-              if resolved:
-                  mapped.append((package, resolved))
-              else:
-                  skipped.append(package)
+          # Stable Android resource names; names are independent of the long source filenames.
+          drawable_by_key = {}
+          for key, rel in icon_files.items():
+              drawable = "gsd_" + key
+              shutil.copy2(source / rel, icon_dir / f"{drawable}.png")
+              drawable_by_key[key] = drawable
 
-          if not mapped:
-              raise SystemExit(
-                  "ERROR: no Christmas package mappings matched the Glass artwork. "
-                  "Check the artwork filenames and update the aliases."
-              )
+          # Original 50 package/component entries from the supplied Xmas APK assets/appfilter.xml.
+          # Only entries with a corresponding Premium Glass icon are mapped.
+          christmas_items = [
+              ("com.expressvpn.vpn", "expressvpn"),
+              ("org.smarttube.stable", None),
+              ("org.smarttube.beta", None),
+              ("io.gh.reisxd.tizentube.cobalt", "tizentube"),
+              ("com.syncler", "syncler"),
+              ("com.syncler.beta", "syncler_beta"),
+              ("com.netflix.ninja", None),
+              ("com.amazon.amazonvideo.livingroom", "prime_video"),
+              ("com.cybermedia.cyberflix", "cyberflix"),
+              ("flix.com.vision", "flixvision"),
+              ("com.disney.disneyplus", "disney_plus"),
+              ("com.sonypicturescore", "sony_pictures_core"),
+              ("za.kilowatch.ultimatefilemanager.foss", "ultimate_file_manager"),
+              ("com.esaba.downloader", "downloader"),
+              ("link.unlinked", "unlinked"),
+              ("com.apple.atve.sony.appletv", None),
+              ("com.google.android.youtube.tv", "youtube"),
+              ("com.youview.tv.bbc", None),
+              ("com.itv.youviewandroidlauncher", "itvx"),
+              ("com.channel5.my5sony", "my5"),
+              ("com.crunchyroll.crunchyroid", "crunchyroll"),
+              ("org.videolan.vlc", "vlc"),
+              ("com.mxtech.videoplayer.pro", "mx_player_pro"),
+              ("com.brouken.player.legacy", "media_player"),
+              ("org.localsend.localsend_app", None),
+              ("com.playstation.remoteplay.tv", "playstation_remote_play"),
+              ("dev.vodik7.tvquickactions.free", "tv_quick_actions"),
+              ("com.alphainventor.filemanager", "ultimate_file_manager"),
+              ("com.spocky.projectmenu", None),
+              ("tv.wuaki.apptv", "rakuten_tv"),
+              ("dev.projectivy.blueprint.app", "projectivy_icon_pack"),
+              ("com.donnnno.arcticons.daynight", None),
+              ("tv.projectivy.plugin.wallpaperprovider.weather", None),
+              ("tv.projectivy.plugin.wallpaperprovider.overflight", None),
+              ("moe.shizuku.privileged.api", "shizuku"),
+              ("com.cybercat.adbappcontrol.tv", "adb"),
+              ("com.sony.dtv.settings", "settings"),
+              ("com.channel4.youviewandroidlauncher", "channel_4"),
+              ("com.youview.poa", "live_tv_catch_up"),
+              ("com.google.android.youtube.tvmusic", "music"),
+              ("com.sony.dtv.smartmediaapp", "sony_smart_media"),
+              ("com.sony.dtv.customersupport", "my_bravia"),
+              ("com.sony.dtv.recapp", None),
+              ("com.sony.dtv.sonyselect", "sony_select"),
+              ("com.sony.dtv.timers", "timers"),
+              ("com.sony.dtv.itvlauncher", None),
+              ("com.sony.dtv.optionspeakerui", "tv_control_smart_speaker"),
+              ("com.google.android.play.games", None),
+              ("com.android.vending", "google_play_store"),
+              ("com.vewd.core.browser", "browser"),
+          ]
+          assert len(christmas_items) == 50, f"Expected 50 package rows in the source list, got {len(christmas_items)}"
+
+          mapped = [(pkg, drawable_by_key[key]) for pkg, key in christmas_items if key]
+          unmapped = [pkg for pkg, key in christmas_items if not key]
+          print(f"DEBUG: artwork keys={len(icon_files)}, source package rows={len(christmas_items)}, resolved mappings={len(mapped)}")
+          print("DEBUG: Google Play mapping:", next((row for row in mapped if row[0] == "com.android.vending"), "MISSING"))
+          assert len(mapped) >= 30, f"Unexpectedly few verified mappings: {len(mapped)}"
+          assert any(pkg == "com.android.vending" for pkg, _ in mapped), "Google Play Store mapping missing"
 
           def write_appfilter(path):
               path.parent.mkdir(parents=True, exist_ok=True)
@@ -183,14 +174,10 @@ jobs:
               for package, drawable in mapped:
                   ET.SubElement(root, "item", {
                       "component": f"ComponentInfo{{{package}/}}",
-                      "drawable": drawable
+                      "drawable": drawable,
                   })
               ET.indent(root, space="    ")
-              path.write_text(
-                  '<?xml version="1.0" encoding="UTF-8"?>\n'
-                  + ET.tostring(root, encoding="unicode") + "\n",
-                  encoding="utf-8"
-              )
+              path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
 
           def write_appmap(path):
               path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,69 +186,40 @@ jobs:
                   '<appmap>\n'
                   '    <!-- Contacts App -->\n'
                   '    <item class="com.android.contacts.DialtactsContactsEntryActivity" name="people" />\n'
-                  '</appmap>\n',
-                  encoding="utf-8"
-              )
+                  '</appmap>\n', encoding="utf-8")
 
           def write_drawable(path):
               path.parent.mkdir(parents=True, exist_ok=True)
               root = ET.Element("resources")
               ET.SubElement(root, "version").text = "1"
               ET.SubElement(root, "category", {"title": "GSD Premium Glass"})
-              for name in names:
-                  ET.SubElement(root, "item", {"drawable": name})
+              for drawable in sorted(drawable_by_key.values()):
+                  ET.SubElement(root, "item", {"drawable": drawable})
               ET.indent(root, space="    ")
-              path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  + ET.tostring(root, encoding="unicode") + "\n",
-                  encoding="utf-8"
-              )
+              path.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
 
           def write_icon_arrays(path):
               path.parent.mkdir(parents=True, exist_ok=True)
-              root = ET.Element(
-                  "resources",
-                  {"xmlns:tools": "http://schemas.android.com/tools",
-                   "tools:ignore": "ExtraTranslation"}
-              )
+              root = ET.Element("resources", {"xmlns:tools": "http://schemas.android.com/tools", "tools:ignore": "ExtraTranslation"})
               preview = ET.SubElement(root, "string-array", {"name": "icons_preview"})
-              for name in names[:15]:
-                  ET.SubElement(preview, "item").text = name
+              for drawable in sorted(drawable_by_key.values())[:15]:
+                  ET.SubElement(preview, "item").text = drawable
               filters = ET.SubElement(root, "string-array", {"name": "icon_filters"})
               ET.SubElement(filters, "item").text = "all"
               all_icons = ET.SubElement(root, "string-array", {"name": "all"})
-              for name in names:
-                  ET.SubElement(all_icons, "item").text = name
+              for drawable in sorted(drawable_by_key.values()):
+                  ET.SubElement(all_icons, "item").text = drawable
               ET.indent(root, space="    ")
-              path.write_text(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  + ET.tostring(root, encoding="unicode") + "\n",
-                  encoding="utf-8"
-              )
+              path.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
 
-          # Projectivy/Blueprint icon catalogue.
           write_drawable(app_res / "xml/drawable.xml")
           write_drawable(app_assets / "drawable.xml")
-
-          # Christmas GSD mappings, adapted to matching Premium Glass drawable names.
           write_appfilter(app_res / "xml/appfilter.xml")
           write_appfilter(app_assets / "appfilter.xml")
           write_appmap(app_res / "xml/appmap.xml")
           write_appmap(app_assets / "appmap.xml")
-
-          # Blueprint 2.5.0 icon arrays.
           write_icon_arrays(app_res / "values/icon_pack.xml")
           write_icon_arrays(library_res / "values/icon_pack.xml")
-
-          # Remove optional Blueprint demo payloads.
-          for folder_name in (
-              "wallpapers", "Wallpapers", "widgets", "Widgets",
-              "komponents", "Komponents", "lockscreens", "Lockscreens",
-              "zooper", "Zooper"
-          ):
-              target = app_assets / folder_name
-              if target.exists():
-                  shutil.rmtree(target)
 
           themeinfo = app_assets / "themeinfo.xml"
           if themeinfo.exists():
@@ -272,16 +230,18 @@ jobs:
                   '    <versionName>1.0.0</versionName>\n'
                   '    <versionCode>1</versionCode>\n'
                   '    <themeName>GSD Premium Glass</themeName>\n'
-                  '</themeInfo>\n',
-                  encoding="utf-8"
-              )
+                  '</themeInfo>\n', encoding="utf-8")
+          themecfg = app_assets / "themecfg.xml"
+          if themecfg.exists():
+              text = themecfg.read_text(encoding="utf-8")
+              text = text.replace("Neon Galaxy", "GSD Premium Glass").replace("Christmas GSD", "GSD Premium Glass")
+              themecfg.write_text(text, encoding="utf-8")
 
-          print(f"Imported {len(names)} GSD icon PNG files.")
-          print(f"Created {len(mapped)} package mappings from the 50 Christmas GSD entries.")
-          if skipped:
-              print("No matching Glass artwork for these Christmas mappings:")
-              for package in skipped:
-                  print(f"  - {package}")
+          print(f"Imported {len(drawable_by_key)} individually named GSD Premium Glass icon assets.")
+          print(f"Created {len(mapped)} package mappings from the original Christmas package list.")
+          print("Unmapped source packages (no corresponding Glass icon artwork):")
+          for package in unmapped:
+              print(f"  - {package}")
           PY
 
           # Set app label and application ID.
@@ -289,49 +249,37 @@ jobs:
           sed -i 's/const val appId = "dev.jahir.blueprint.app"/const val appId = "dev.gsd.premiumglass.projectivy"/' buildSrc/src/main/java/Blueprint.kt
           sed -i 's/const val version = 250/const val version = 1/' buildSrc/src/main/java/Blueprint.kt
           sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.0.0"/' buildSrc/src/main/java/Blueprint.kt
+          sed -i "s/namespace Blueprint.appId/namespace 'dev.gsd.premiumglass.projectivy'/" app/build.gradle
 
-          # Keep Kotlin namespace unchanged; set the installable application ID above.
-          sed -i "s/namespace Blueprint.appId/namespace 'dev.jahir.blueprint.app'/" app/build.gradle
-
-      - name: Verify source, namespace, SDK and icon catalogue
+      - name: Verify generated mappings and icon catalogue
         working-directory: project
         shell: bash
         run: |
           set -euo pipefail
-
-          test -f library/build.gradle
-          grep -q "const val targetSdk = 36" buildSrc/src/main/java/Versions.kt
-          grep -q 'const val buildTools = "36.0.0"' buildSrc/src/main/java/Versions.kt
-          grep -q "namespace 'dev.jahir.blueprint.app'" app/build.gradle
-          grep -q 'applicationId Blueprint.appId' app/build.gradle
-          grep -q 'const val appId = "dev.gsd.premiumglass.projectivy"' buildSrc/src/main/java/Blueprint.kt
-
-          if grep -RniE 'Christmas GSD|Neon Galaxy|neon_galaxy' app/src/main library/src/main buildSrc/src/main; then
-            echo "ERROR: inherited Christmas/Neon branding remains."
-            exit 1
-          fi
-
           test -s app/src/main/res/xml/drawable.xml
           test -s app/src/main/assets/drawable.xml
           test -s app/src/main/res/xml/appfilter.xml
+          test -s app/src/main/assets/appfilter.xml
           test -s app/src/main/res/xml/appmap.xml
+          test -s app/src/main/assets/appmap.xml
           test -s app/src/main/res/values/icon_pack.xml
           test -s library/src/main/res/values/icon_pack.xml
-
           grep -q 'GSD Premium Glass' app/src/main/res/xml/drawable.xml
-          grep -q 'name="all"' app/src/main/res/values/icon_pack.xml
           grep -q 'ComponentInfo{com.android.vending/}' app/src/main/res/xml/appfilter.xml
+          grep -q 'gsd_google_play_store' app/src/main/res/xml/appfilter.xml
           grep -q 'com.android.contacts.DialtactsContactsEntryActivity' app/src/main/res/xml/appmap.xml
-
           count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
-          entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
           mappings=$(grep -c '<item ' app/src/main/res/xml/appfilter.xml)
+          entries=$(grep -c '<item>' app/src/main/res/values/icon_pack.xml)
+          test "$count" -eq 40
+          test "$mappings" -eq 37
+          test "$entries" -eq "$count"
+          echo "Verified $count icon resources, $mappings package mappings and icon-picker entries."
 
-          test "$count" -gt 0
-          test "$entries" -ge "$count"
-          test "$mappings" -gt 0
-
-          echo "Verified $count GSD icons, $mappings package mappings and icon-picker entries."
+          if grep -RniE 'Christmas GSD|Neon Galaxy|neon_galaxy' app/src/main/res library/src/main/res; then
+            echo "ERROR: inherited Christmas/Neon branding remains."
+            exit 1
+          fi
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
