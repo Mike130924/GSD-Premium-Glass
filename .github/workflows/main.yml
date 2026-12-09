@@ -19,17 +19,17 @@ jobs:
         run: |
           git clone --depth 1 --branch 2.5.0 https://github.com/jahirfiquitiva/Blueprint.git project
 
-      - name: Download GSD Premium Glass artwork
+      - name: Download GSD Premium Glass V1.1 artwork
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gsd-art"
           curl -fL \
-            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.0/GSD-Premium-Glass-Icon-Artwork.zip" \
+            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.1/GSD-Premium-Glass-Icon-Artwork.zip" \
             -o "$RUNNER_TEMP/gsd-art/artwork.zip"
           unzip -q "$RUNNER_TEMP/gsd-art/artwork.zip" -d "$RUNNER_TEMP/gsd-art/source"
 
-      - name: Import the 40 Glass icon resources and apply verified Christmas package mappings
+      - name: Import artwork and generate package mappings and catalogue dynamically
         working-directory: project
         shell: bash
         env:
@@ -46,78 +46,46 @@ jobs:
           app_res = Path("app/src/main/res")
           app_assets = Path("app/src/main/assets")
           library_res = Path("library/src/main/res")
+
           icon_dir = app_res / "drawable-nodpi"
           icon_dir.mkdir(parents=True, exist_ok=True)
 
-          # Exact source PNG filenames from GSD-Premium-Glass-Icon-Artwork.zip.
-          # The six final exports are used for their matching dedicated icons.
+          # Automatically discover every icon in the V1.1 artwork archive.
+          artwork_dir = source / "Artwork"
           icon_files = {
-              "adb": "Generated_Artwork/a_glossy_neon_tech_app_icon_rounded_square_with_c.png",
-              "adb_tv": "Six_Icon_Exports/ADB_TV.png",
-              "browser": "Generated_Artwork/a_glossy_high_detail_app_icon_for_a_browser_a_sh.png",
-              "channel_4": "Generated_Artwork/a_glossy_high_contrast_app_icon_style_a_rounded.png",
-              "crunchyroll": "Generated_Artwork/a_glossy_app_icon_style_graphic_a_rounded_square.png",
-              "cyberflix": "Generated_Artwork/a_high_detail_glossy_app_icon_with_a_metallic_chro.png",
-              "disney_plus": "Generated_Artwork/a_glossy_high_contrast_app_icon_rounded_square_c.png",
-              "downloader": "Generated_Artwork/a_glossy_high_contrast_app_icon_a_rounded_square.png",
-              "expressvpn": "Generated_Artwork/a_glossy_high_detail_icon_style_app_logo_a_squar.png",
-              "flixvision": "Generated_Artwork/a_glossy_neon_metallic_app_icon_on_a_black_backgro.png",
-              "itvx": "Generated_Artwork/a_glossy_high_contrast_app_icon_launcher_badge_a.png",
-              "live_tv_catch_up": "Generated_Artwork/a_glossy_high_contrast_app_icon_style_graphic_a.png",
-              "media_player": "Generated_Artwork/a_glossy_high_detail_3d_app_icon_for_media_play.png",
-              "morphe": "Generated_Artwork/a_high_detail_glossy_app_icon_on_a_black_backgroun.png",
-              "music": "Generated_Artwork/a_glossy_high_detail_app_icon_in_the_same_style.png",
-              "my5": "Generated_Artwork/a_glossy_high_contrast_app_icon_style_logo_a_rou.png",
-              "my_bravia": "Six_Icon_Exports/My_BRAVIA.png",
-              "mx_player_pro": "Generated_Artwork/a_glossy_high_detail_app_icon_in_neon_chrome_styl.png",
-              "nuvio": "Generated_Artwork/a_glossy_high_detail_app_icon_in_the_same_neon_gl.png",
-              "playstation_remote_play": "Generated_Artwork/a_glossy_high_contrast_neon_lit_app_icon_a_poli.png",
-              "prime_video": "Generated_Artwork/a_glossy_high_detail_square_app_icon_in_the_same.png",
-              "projectivy_icon_pack": "Six_Icon_Exports/Projectivy_Icon_Pack.png",
-              "rakuten_tv": "Generated_Artwork/a_glossy_high_contrast_app_icon_design_a_rounded.png",
-              "settings": "Generated_Artwork/a_ultra_detailed_glossy_app_icon_square_rounded_c.png",
-              "shizuku": "Six_Icon_Exports/Shizuku.png",
-              "sony_pictures_core": "Six_Icon_Exports/Sony_Pictures_Core.png",
-              "sony_select": "Generated_Artwork/a_glossy_high_detail_app_icon_rounded_square_met.png",
-              "sony_smart_media": "Six_Icon_Exports/Sony_Smart_Media.png",
-              "syncler": "Generated_Artwork/a_high_gloss_3d_app_icon_design_a_square_rounded.png",
-              "syncler_beta": "Generated_Artwork/a_glossy_high_contrast_highly_detailed_app_icon.png",
-              "tizentube": "Generated_Artwork/a_glossy_3d_app_icon_on_black_same_style_as_the_e.png",
-              "timers": "Generated_Artwork/a_glossy_high_detail_app_icon_a_rounded_square_g.png",
-              "tv_control_smart_speaker": "Generated_Artwork/a_glossy_high_contrast_app_icon_in_a_rounded_squa.png",
-              "tv_quick_actions": "Generated_Artwork/a_glossy_neon_futuristic_app_icon_a_square_rounde.png",
-              "ultimate_file_manager": "Generated_Artwork/a_glossy_high_contrast_app_icon_logo_badge_pol.png",
-              "unlinked": "Generated_Artwork/a_glossy_high_contrast_app_icon_on_black_with_chr.png",
-              "vlc": "Generated_Artwork/a_glossy_neon_chrome_app_icon_for_vlc_a_squa.png",
-              "youtube": "Generated_Artwork/1000087477.png",
-              "google_play_store": "Generated_Artwork/a_glossy_high_detail_app_icon_square_a_sleek_ch.png",
-              "one_vpn": "Generated_Artwork/a_polished_high_end_app_icon_for_1vpn_in_the_sa.png",
+              p.stem.removeprefix("gsd_"): p
+              for p in sorted(artwork_dir.glob("gsd_*.png"))
           }
 
-          # Verify every explicitly listed artwork file exists before copying anything.
-          missing_files = [rel for rel in icon_files.values() if not (source / rel).is_file()]
-          if missing_files:
-              raise SystemExit("Missing exact artwork file(s):\n" + "\n".join(missing_files))
+          if not icon_files:
+              raise SystemExit("No GSD artwork PNG files found.")
 
-          # Stable Android resource names; names are independent of the long source filenames.
+          # Validate all discovered files before importing.
+          for key, path in icon_files.items():
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty artwork: {path}")
+
           drawable_by_key = {}
-          for key, rel in icon_files.items():
+
+          for key, path in icon_files.items():
               drawable = "gsd_" + key
-              shutil.copy2(source / rel, icon_dir / f"{drawable}.png")
+              shutil.copy2(path, icon_dir / f"{drawable}.png")
               drawable_by_key[key] = drawable
 
-          # Original 50 package/component entries from the supplied Xmas APK assets/appfilter.xml.
-          # Only entries with a corresponding Premium Glass icon are mapped.
-          christmas_items = [
+          # Package mappings.
+          # None means no corresponding icon artwork is available.
+          package_items = [
               ("com.expressvpn.vpn", "expressvpn"),
               ("org.smarttube.stable", None),
               ("org.smarttube.beta", None),
               ("io.gh.reisxd.tizentube.cobalt", "tizentube"),
               ("com.syncler", "syncler"),
               ("com.syncler.beta", "syncler_beta"),
-              ("com.netflix.ninja", None),
+              ("com.netflix.ninja", "netflix"),
               ("com.amazon.amazonvideo.livingroom", "prime_video"),
               ("com.cybermedia.cyberflix", "cyberflix"),
+              ("com.nuvio.tv", "nuvio"),
+              ("app.morphe.manager", "morphe"),
               ("flix.com.vision", "flixvision"),
               ("com.disney.disneyplus", "disney_plus"),
               ("com.sonypicturescore", "sony_pictures_core"),
@@ -133,10 +101,10 @@ jobs:
               ("org.videolan.vlc", "vlc"),
               ("com.mxtech.videoplayer.pro", "mx_player_pro"),
               ("com.brouken.player.legacy", "media_player"),
-              ("org.localsend.localsend_app", None),
+              ("org.localsend.localsend_app", "localsend"),
               ("com.playstation.remoteplay.tv", "playstation_remote_play"),
               ("dev.vodik7.tvquickactions.free", "tv_quick_actions"),
-              ("com.alphainventor.filemanager", "ultimate_file_manager"),
+              ("com.alphainventor.filemanager", "file_manager_plus"),
               ("com.spocky.projectmenu", None),
               ("tv.wuaki.apptv", "rakuten_tv"),
               ("dev.projectivy.blueprint.app", "projectivy_icon_pack"),
@@ -156,109 +124,229 @@ jobs:
               ("com.sony.dtv.timers", "timers"),
               ("com.sony.dtv.itvlauncher", None),
               ("com.sony.dtv.optionspeakerui", "tv_control_smart_speaker"),
-              ("com.google.android.play.games", None),
+              ("com.google.android.play.games", "google_play_games"),
               ("com.android.vending", "google_play_store"),
               ("com.vewd.core.browser", "browser"),
           ]
-          assert len(christmas_items) == 50, f"Expected 50 package rows in the source list, got {len(christmas_items)}"
 
-          mapped = [(pkg, drawable_by_key[key]) for pkg, key in christmas_items if key]
-          unmapped = [pkg for pkg, key in christmas_items if not key]
-          print(f"DEBUG: artwork keys={len(icon_files)}, source package rows={len(christmas_items)}, resolved mappings={len(mapped)}")
-          print("DEBUG: Google Play mapping:", next((row for row in mapped if row[0] == "com.android.vending"), "MISSING"))
-          assert len(mapped) >= 30, f"Unexpectedly few verified mappings: {len(mapped)}"
-          assert any(pkg == "com.android.vending" for pkg, _ in mapped), "Google Play Store mapping missing"
+          # Check that every referenced artwork key exists.
+          missing_keys = sorted({
+              key for package, key in package_items
+              if key is not None and key not in drawable_by_key
+          })
+
+          if missing_keys:
+              raise SystemExit(
+                  "Package mappings reference missing artwork: "
+                  + ", ".join(missing_keys)
+              )
+
+          mapped = [
+              (package, drawable_by_key[key])
+              for package, key in package_items
+              if key is not None
+          ]
+
+          unmapped = [
+              package for package, key in package_items
+              if key is None
+          ]
+
+          required_packages = {
+              "com.netflix.ninja",
+              "com.google.android.play.games",
+              "com.alphainventor.filemanager",
+              "org.localsend.localsend_app",
+              "com.nuvio.tv",
+              "app.morphe.manager",
+              "com.cybermedia.cyberflix",
+          }
+
+          mapped_packages = {package for package, drawable in mapped}
+          missing_required = sorted(required_packages - mapped_packages)
+
+          if missing_required:
+              raise SystemExit(
+                  "Required app package mappings are missing: "
+                  + ", ".join(missing_required)
+              )
+
+          if len(mapped_packages) != len(mapped):
+              raise SystemExit("Duplicate package mappings detected.")
+
+          print(f"Artwork resources: {len(drawable_by_key)}")
+          print(f"Package mappings: {len(mapped)}")
+          print(f"Unmapped source packages: {len(unmapped)}")
 
           def write_appfilter(path):
               path.parent.mkdir(parents=True, exist_ok=True)
               root = ET.Element("resources")
+
               for package, drawable in mapped:
                   ET.SubElement(root, "item", {
                       "component": f"ComponentInfo{{{package}/}}",
                       "drawable": drawable,
                   })
+
               ET.indent(root, space="    ")
-              path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+
+              path.write_text(
+                  '<?xml version="1.0" encoding="UTF-8"?>\n'
+                  + ET.tostring(root, encoding="unicode")
+                  + "\n",
+                  encoding="utf-8",
+              )
 
           def write_appmap(path):
               path.parent.mkdir(parents=True, exist_ok=True)
+
               path.write_text(
                   '<?xml version="1.0" encoding="UTF-8"?>\n'
                   '<appmap>\n'
                   '    <!-- Contacts App -->\n'
                   '    <item class="com.android.contacts.DialtactsContactsEntryActivity" name="people" />\n'
-                  '</appmap>\n', encoding="utf-8")
+                  '</appmap>\n',
+                  encoding="utf-8",
+              )
 
           def write_drawable(path):
               path.parent.mkdir(parents=True, exist_ok=True)
               root = ET.Element("resources")
+
               ET.SubElement(root, "version").text = "1"
-              ET.SubElement(root, "category", {"title": "GSD Premium Glass"})
+              ET.SubElement(
+                  root,
+                  "category",
+                  {"title": "GSD Premium Glass"},
+              )
+
               for drawable in sorted(drawable_by_key.values()):
-                  ET.SubElement(root, "item", {"drawable": drawable})
+                  ET.SubElement(
+                      root,
+                      "item",
+                      {"drawable": drawable},
+                  )
+
               ET.indent(root, space="    ")
-              path.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
+
+              path.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  + ET.tostring(root, encoding="unicode")
+                  + "\n",
+                  encoding="utf-8",
+              )
 
           def write_icon_arrays(path):
               path.parent.mkdir(parents=True, exist_ok=True)
-              root = ET.Element("resources", {"xmlns:tools": "http://schemas.android.com/tools", "tools:ignore": "ExtraTranslation"})
-              preview = ET.SubElement(root, "string-array", {"name": "icons_preview"})
+
+              root = ET.Element(
+                  "resources",
+                  {
+                      "xmlns:tools": "http://schemas.android.com/tools",
+                      "tools:ignore": "ExtraTranslation",
+                  },
+              )
+
+              preview = ET.SubElement(
+                  root,
+                  "string-array",
+                  {"name": "icons_preview"},
+              )
+
               for drawable in sorted(drawable_by_key.values())[:15]:
                   ET.SubElement(preview, "item").text = drawable
-              filters = ET.SubElement(root, "string-array", {"name": "icon_filters"})
+
+              filters = ET.SubElement(
+                  root,
+                  "string-array",
+                  {"name": "icon_filters"},
+              )
+
               ET.SubElement(filters, "item").text = "all"
-              all_icons = ET.SubElement(root, "string-array", {"name": "all"})
+
+              all_icons = ET.SubElement(
+                  root,
+                  "string-array",
+                  {"name": "all"},
+              )
+
               for drawable in sorted(drawable_by_key.values()):
                   ET.SubElement(all_icons, "item").text = drawable
-              ET.indent(root, space="    ")
-              path.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n", encoding="utf-8")
 
+              ET.indent(root, space="    ")
+
+              path.write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  + ET.tostring(root, encoding="unicode")
+                  + "\n",
+                  encoding="utf-8",
+              )
+
+          # Generate all Projectivy resources.
           write_drawable(app_res / "xml/drawable.xml")
           write_drawable(app_assets / "drawable.xml")
+
           write_appfilter(app_res / "xml/appfilter.xml")
           write_appfilter(app_assets / "appfilter.xml")
+
           write_appmap(app_res / "xml/appmap.xml")
           write_appmap(app_assets / "appmap.xml")
+
           write_icon_arrays(app_res / "values/icon_pack.xml")
           write_icon_arrays(library_res / "values/icon_pack.xml")
 
+          # Application metadata.
           themeinfo = app_assets / "themeinfo.xml"
+
           if themeinfo.exists():
               themeinfo.write_text(
                   '<?xml version="1.0" encoding="UTF-8"?>\n'
                   '<themeInfo>\n'
                   '    <packageName>dev.gsd.premiumglass.projectivy</packageName>\n'
-                  '    <versionName>1.0.0</versionName>\n'
-                  '    <versionCode>1</versionCode>\n'
+                  '    <versionName>1.1.0</versionName>\n'
+                  '    <versionCode>2</versionCode>\n'
                   '    <themeName>GSD Premium Glass</themeName>\n'
-                  '</themeInfo>\n', encoding="utf-8")
+                  '</themeInfo>\n',
+                  encoding="utf-8",
+              )
+
           themecfg = app_assets / "themecfg.xml"
+
           if themecfg.exists():
               text = themecfg.read_text(encoding="utf-8")
-              text = text.replace("Neon Galaxy", "GSD Premium Glass").replace("Christmas GSD", "GSD Premium Glass")
+              text = text.replace("Neon Galaxy", "GSD Premium Glass")
+              text = text.replace("Christmas GSD", "GSD Premium Glass")
               themecfg.write_text(text, encoding="utf-8")
 
-          print(f"Imported {len(drawable_by_key)} individually named GSD Premium Glass icon assets.")
-          print(f"Created {len(mapped)} package mappings from the original Christmas package list.")
-          print("Unmapped source packages (no corresponding Glass icon artwork):")
+          print(
+              f"Imported {len(drawable_by_key)} individual icon resources."
+          )
+          print(f"Created {len(mapped)} package mappings.")
+
+          print("Unmapped source packages:")
           for package in unmapped:
               print(f"  - {package}")
+
           PY
 
-          # Set app label and application ID.
+          # Application branding and version.
           sed -i 's/<string name="app_name">Blueprint<\//<string name="app_name">GSD Premium Glass<\//' app/src/main/res/values/strings.xml
-          sed -i 's/const val appId = "dev.jahir.blueprint.app"/const val appId = "dev.gsd.premiumglass.projectivy"/' buildSrc/src/main/java/Blueprint.kt
-          sed -i 's/const val version = 250/const val version = 1/' buildSrc/src/main/java/Blueprint.kt
-          sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.0.0"/' buildSrc/src/main/java/Blueprint.kt
 
-          # Keep Blueprint's original Kotlin, R and BuildConfig namespace.
+          sed -i 's/const val appId = "dev.jahir.blueprint.app"/const val appId = "dev.gsd.premiumglass.projectivy"/' buildSrc/src/main/java/Blueprint.kt
+
+          sed -i 's/const val version = 250/const val version = 2/' buildSrc/src/main/java/Blueprint.kt
+
+          sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.1.0"/' buildSrc/src/main/java/Blueprint.kt
+
+          # Preserve Blueprint's original Kotlin, R and BuildConfig namespace.
           sed -i "s/namespace Blueprint.appId/namespace 'dev.jahir.blueprint.app'/" app/build.gradle
 
-      - name: Verify generated mappings and icon catalogue
+      - name: Verify generated resources and mappings
         working-directory: project
         shell: bash
         run: |
           set -euo pipefail
+
           test -s app/src/main/res/xml/drawable.xml
           test -s app/src/main/assets/drawable.xml
           test -s app/src/main/res/xml/appfilter.xml
@@ -267,27 +355,93 @@ jobs:
           test -s app/src/main/assets/appmap.xml
           test -s app/src/main/res/values/icon_pack.xml
           test -s library/src/main/res/values/icon_pack.xml
-          grep -q 'GSD Premium Glass' app/src/main/res/xml/drawable.xml
-          grep -q 'ComponentInfo{com.android.vending/}' app/src/main/res/xml/appfilter.xml
-          grep -q 'gsd_google_play_store' app/src/main/res/xml/appfilter.xml
-          grep -q 'com.android.contacts.DialtactsContactsEntryActivity' app/src/main/res/xml/appmap.xml
-          count=$(find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'gsd_*.png' | wc -l)
-          mappings=$(grep -c '<item ' app/src/main/res/xml/appfilter.xml)
-          entries=$(python3 - <<'PYCOUNT'
-          import xml.etree.ElementTree as ET
 
-          root = ET.parse('app/src/main/res/values/icon_pack.xml').getroot()
-          all_icons = root.find("./string-array[@name='all']")
-          print(len(all_icons.findall('item')) if all_icons is not None else 0)
-          PYCOUNT
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          resource_dir = Path("app/src/main/res/drawable-nodpi")
+          resources = {
+              p.stem for p in resource_dir.glob("gsd_*.png")
+          }
+
+          drawable_root = ET.parse(
+              "app/src/main/res/xml/drawable.xml"
+          ).getroot()
+
+          catalogue = {
+              item.attrib["drawable"]
+              for item in drawable_root.findall("item")
+          }
+
+          arrays_root = ET.parse(
+              "app/src/main/res/values/icon_pack.xml"
+          ).getroot()
+
+          all_array = arrays_root.find(
+              "./string-array[@name='all']"
           )
-          test "$count" -eq 40
-          test "$mappings" -eq 37
-          test "$entries" -eq 40
-          echo "Verified $count icon resources, $mappings package mappings and icon-picker entries."
+
+          picker = {
+              item.text
+              for item in all_array.findall("item")
+          } if all_array is not None else set()
+
+          filter_root = ET.parse(
+              "app/src/main/res/xml/appfilter.xml"
+          ).getroot()
+
+          mapped_drawables = {
+              item.attrib["drawable"]
+              for item in filter_root.findall("item")
+          }
+
+          missing = sorted(
+              (catalogue | picker | mapped_drawables) - resources
+          )
+
+          if missing:
+              raise SystemExit(
+                  "XML references missing PNG resources: "
+                  + ", ".join(missing)
+              )
+
+          if resources != catalogue or resources != picker:
+              raise SystemExit(
+                  "Drawable catalogue, picker array and PNG resources do not match."
+              )
+
+          required = {
+              "com.netflix.ninja",
+              "com.google.android.play.games",
+              "com.alphainventor.filemanager",
+              "org.localsend.localsend_app",
+              "com.nuvio.tv",
+              "app.morphe.manager",
+              "com.cybermedia.cyberflix",
+          }
+
+          packages = {
+              item.attrib["component"].split("{", 1)[1].split("/", 1)[0]
+              for item in filter_root.findall("item")
+          }
+
+          if not required.issubset(packages):
+              raise SystemExit(
+                  "One or more of the seven required app packages are missing."
+              )
+
+          mapping_count = len(filter_root.findall("item"))
+          resource_count = len(resources)
+
+          print(
+              f"Verified {resource_count} PNG resources, "
+              f"{mapping_count} package mappings and "
+              f"{len(picker)} icon catalogue entries."
+          )
+          PY
 
           # Keep inherited Blueprint/library resources intact.
-          # Do not fail the build on legacy strings outside the app's own branding metadata.
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -299,14 +453,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+
           test -x "$SDKMANAGER"
+
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Build debug APK
         working-directory: project
@@ -317,13 +480,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+
           test -n "$APK"
+
           echo "Built $APK"
 
       - name: Upload GSD Premium Glass APK
         uses: actions/upload-artifact@v4
         with:
-          name: GSD-Premium-Glass-Projectivy-APK
+          name: GSD-Premium-Glass-Projectivy-APK-V1.1
           path: project/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
