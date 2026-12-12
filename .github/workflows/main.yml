@@ -3,9 +3,15 @@ name: Build GSD Premium Glass APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag, for example V1.2. Leave blank for a build-only run."
+        required: false
+        type: string
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -486,6 +492,30 @@ jobs:
           test -n "$APK"
 
           echo "Built $APK"
+
+      - name: Publish GitHub Release (optional)
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        working-directory: project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$RELEASE_TAG" =~ ^V[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG"
+            echo "Use a version such as V1.2 or V1.2.1."
+            exit 1
+          fi
+
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+
+          gh release create "$RELEASE_TAG" "$APK" \
+            --target "$GITHUB_SHA" \
+            --title "GSD Premium Glass $RELEASE_TAG" \
+            --generate-notes
 
       - name: Upload GSD Premium Glass APK
         uses: actions/upload-artifact@v4
