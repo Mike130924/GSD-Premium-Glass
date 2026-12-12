@@ -517,11 +517,12 @@ jobs:
           APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
 
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" --repo Mike130924/GSD-Premium-Glass >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists; attaching the APK."
-            gh release upload "$RELEASE_TAG" "$APK" --clobber
+            gh release upload "$RELEASE_TAG" "$APK" --clobber --repo Mike130924/GSD-Premium-Glass
           else
             gh release create "$RELEASE_TAG" "$APK" \
+    --repo Mike130924/GSD-Premium-Glass \
               --target "$GITHUB_SHA" \
               --title "GSD Premium Glass $RELEASE_TAG" \
               --generate-notes
