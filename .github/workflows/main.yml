@@ -522,7 +522,7 @@ jobs:
             gh release upload "$RELEASE_TAG" "$APK" --clobber --repo Mike130924/GSD-Premium-Glass
           else
             gh release create "$RELEASE_TAG" "$APK" \
-    --repo Mike130924/GSD-Premium-Glass \
+              --repo Mike130924/GSD-Premium-Glass \
               --target "$GITHUB_SHA" \
               --title "GSD Premium Glass $RELEASE_TAG" \
               --generate-notes
