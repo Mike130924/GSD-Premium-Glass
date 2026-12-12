@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gsd-art"
           curl -fL \
-            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.2/GSD-Premium-Glass-Icon-Artwork.zip" \
+            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.2/GSD-Premium-Glass-Icon-Artwork-V1.2.zip" \
             -o "$RUNNER_TEMP/gsd-art/artwork.zip"
           unzip -q "$RUNNER_TEMP/gsd-art/artwork.zip" -d "$RUNNER_TEMP/gsd-art/source"
 
