@@ -25,13 +25,13 @@ jobs:
         run: |
           git clone --depth 1 --branch 2.5.0 https://github.com/jahirfiquitiva/Blueprint.git project
 
-      - name: Download GSD Premium Glass V1.1 artwork
+      - name: Download GSD Premium Glass V1.2 artwork
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gsd-art"
           curl -fL \
-            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.1/GSD-Premium-Glass-Icon-Artwork.zip" \
+            "https://github.com/Mike130924/GSD-Premium-Glass/releases/download/V1.2/GSD-Premium-Glass-Icon-Artwork.zip" \
             -o "$RUNNER_TEMP/gsd-art/artwork.zip"
           unzip -q "$RUNNER_TEMP/gsd-art/artwork.zip" -d "$RUNNER_TEMP/gsd-art/source"
 
@@ -56,7 +56,7 @@ jobs:
           icon_dir = app_res / "drawable-nodpi"
           icon_dir.mkdir(parents=True, exist_ok=True)
 
-          # Automatically discover every icon in the V1.1 artwork archive.
+          # Automatically discover every icon in the V1.2 artwork archive.
           artwork_dir = source / "Artwork"
           icon_files = {
               p.stem.removeprefix("gsd_"): p
@@ -309,8 +309,8 @@ jobs:
                   '<?xml version="1.0" encoding="UTF-8"?>\n'
                   '<themeInfo>\n'
                   '    <packageName>dev.gsd.premiumglass.projectivy</packageName>\n'
-                  '    <versionName>1.1.0</versionName>\n'
-                  '    <versionCode>2</versionCode>\n'
+                  '    <versionName>1.2.0</versionName>\n'
+                  '    <versionCode>3</versionCode>\n'
                   '    <themeName>GSD Premium Glass</themeName>\n'
                   '</themeInfo>\n',
                   encoding="utf-8",
@@ -340,9 +340,9 @@ jobs:
 
           sed -i 's/const val appId = "dev.jahir.blueprint.app"/const val appId = "dev.gsd.premiumglass.projectivy"/' buildSrc/src/main/java/Blueprint.kt
 
-          sed -i 's/const val version = 250/const val version = 2/' buildSrc/src/main/java/Blueprint.kt
+          sed -i 's/const val version = 350/const val version = 3/' buildSrc/src/main/java/Blueprint.kt
 
-          sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.1.0"/' buildSrc/src/main/java/Blueprint.kt
+          sed -i 's/const val versionName = "2.5.0"/const val versionName = "1.2.0"/' buildSrc/src/main/java/Blueprint.kt
 
           # Preserve Blueprint's original Kotlin, R and BuildConfig namespace.
           sed -i "s/namespace Blueprint.appId/namespace 'dev.jahir.blueprint.app'/" app/build.gradle
@@ -440,6 +440,11 @@ jobs:
           mapping_count = len(filter_root.findall("item"))
           resource_count = len(resources)
 
+          if resource_count != 44:
+              raise SystemExit(f"Expected 44 artwork PNGs, found {resource_count}.")
+          if mapping_count != 42:
+              raise SystemExit(f"Expected 42 package mappings, found {mapping_count}.")
+
           print(
               f"Verified {resource_count} PNG resources, "
               f"{mapping_count} package mappings and "
@@ -512,14 +517,19 @@ jobs:
           APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
 
-          gh release create "$RELEASE_TAG" "$APK" \
-            --target "$GITHUB_SHA" \
-            --title "GSD Premium Glass $RELEASE_TAG" \
-            --generate-notes
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; attaching the APK."
+            gh release upload "$RELEASE_TAG" "$APK" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK" \
+              --target "$GITHUB_SHA" \
+              --title "GSD Premium Glass $RELEASE_TAG" \
+              --generate-notes
+          fi
 
       - name: Upload GSD Premium Glass APK
         uses: actions/upload-artifact@v4
         with:
-          name: GSD-Premium-Glass-Projectivy-APK-V1.1
+          name: GSD-Premium-Glass-Projectivy-APK-V1.2
           path: project/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
